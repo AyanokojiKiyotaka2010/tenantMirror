@@ -1,0 +1,47 @@
+x-py: &py
+  build: {context: ., dockerfile: infra/python.Dockerfile}
+x-db: &db
+  TM_DATABASE_URL: postgresql+psycopg://tm:${POSTGRES_PASSWORD:?set it in .env}@db:5432/tm
+  TM_REDIS_URL: redis://redis:6379/0
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment: {POSTGRES_USER: tm, POSTGRES_DB: tm, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set it in .env}"}
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck: {test: [CMD, pg_isready, -U, tm, -h, localhost], interval: 3s, retries: 20}
+    networks: [control]
+  redis:
+    image: redis:8-alpine
+    healthcheck: {test: [CMD, redis-cli, ping], interval: 3s, retries: 20}
+    networks: [queue]
+  migrate:
+    <<: *py
+    command: alembic -c apps/api/alembic.ini upgrade head
+    environment: *db
+    depends_on: {db: {condition: service_healthy}}
+    networks: [control]
+  api:
+    <<: *py
+    command: uvicorn tm_api.main:app --host 0.0.0.0 --port 8000
+    environment: *db
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: {migrate: {condition: service_completed_successfully}, redis: {condition: service_healthy}}
+    networks: [control, queue]
+  worker:
+    <<: *py
+    command: python -m tm_worker.main
+    environment: {TM_REDIS_URL: redis://redis:6379/0}
+    depends_on: {redis: {condition: service_healthy}}
+    read_only: true
+    cap_drop: [ALL]
+    networks: [queue]
+  web:
+    build: {context: ., dockerfile: infra/web.Dockerfile}
+    environment: {API_URL: http://api:8000}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+    networks: [control]
+
+networks: {control: {}, queue: {}}
+volumes: {pgdata: {}}

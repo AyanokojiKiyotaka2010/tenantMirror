@@ -1,0 +1,36 @@
+name: ci
+on: {push: {}, pull_request: {}}
+permissions: {contents: read}
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18-alpine
+        env: {POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: tm}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h localhost" --health-interval 3s --health-retries 20
+      redis: {image: "redis:8-alpine", ports: ["6379:6379"]}
+    env:
+      TM_DATABASE_URL: postgresql+psycopg://postgres@localhost:5432/tm
+      TM_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install uv
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: PYTHONPATH=apps/api uv run alembic -c apps/api/alembic.ini upgrade head
+      - run: PYTHONPATH=apps/api uv run alembic -c apps/api/alembic.ini downgrade base
+      - run: PYTHONPATH=apps/api uv run alembic -c apps/api/alembic.ini upgrade head
+      - run: uv run pytest -q
+        env: {PYTHONPATH: "apps/api"}
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "POSTGRES_PASSWORD=ci-only-$GITHUB_RUN_ID" > .env
+      - run: docker compose up -d --build
+      - run: curl --retry 30 --retry-delay 3 --retry-all-errors -fsS http://localhost:8000/health/ready
+      - run: curl --retry 10 --retry-delay 3 --retry-all-errors -fsS http://localhost:3000 | grep "System status"
+      - if: failure()
+        run: docker compose logs
