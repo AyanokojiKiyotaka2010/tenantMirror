@@ -1,4 +1,5 @@
 """Execution worker. It talks to Redis only and never receives database credentials."""
+import json
 import logging
 import os
 import signal
@@ -7,6 +8,8 @@ import time
 
 from redis import Redis
 from redis.exceptions import RedisError, ResponseError
+
+from tm_worker import check
 
 STREAM, GROUP, HEARTBEAT = "tm:jobs", "workers", "tm:worker:heartbeat"
 log = logging.getLogger("tm.worker")
@@ -25,7 +28,13 @@ def step(r: Redis, consumer: str, block_ms: int = 2000) -> int:
     handled = 0
     for _, messages in r.xreadgroup(GROUP, consumer, {STREAM: ">"}, count=1, block=block_ms) or []:
         for message_id, fields in messages:
-            if fields.get("type") != "ping":
+            if fields.get("type") == "check":
+                try:
+                    job = json.loads(fields["job"])
+                    r.set(job["result_key"], json.dumps(check.run(job)), ex=600)
+                except Exception as exc:  # noqa: BLE001 (one bad job must not stop the worker)
+                    log.error("check failed: %s", type(exc).__name__)
+            elif fields.get("type") != "ping":
                 log.warning("unsupported job discarded: %s", message_id)
             r.xack(STREAM, GROUP, message_id)
             handled += 1

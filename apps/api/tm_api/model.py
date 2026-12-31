@@ -23,7 +23,14 @@ class Tenant(Named):
     members: list[Membership] = []
 
 
+class Login(Strict):
+    path: str = Field(pattern=r"^/")
+    username: str
+    token_field: str = "token"
+
+
 class Principal(Named):
+    login: Login | None = None
     credential_ref: str = Field(pattern=r"^[A-Z][A-Z0-9_]{0,99}$")
 
 
