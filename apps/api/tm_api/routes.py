@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import uuid
@@ -217,3 +218,28 @@ def put_model(env_id: uuid.UUID, text: Annotated[str, Body(media_type="applicati
 def get_model(env_id: uuid.UUID, s: Db, me: Me) -> dict:
     env = get_environment(s, me, env_id)
     return {"version": env.model_version, "model": env.model}
+
+
+class CheckIn(BaseModel):
+    path: str = Field(pattern=r"^/", max_length=500)
+
+
+@router.post("/environments/{env_id}/check", status_code=202)
+def start_check(env_id: uuid.UUID, body: CheckIn, s: Db, me: Me) -> dict:
+    env = get_environment(s, me, env_id)
+    if not env.model:
+        raise HTTPException(409, "save a tenancy model first")
+    job_id = uuid.uuid4()
+    job = {"result_key": f"tm:result:{env_id}:{job_id}", "base_url": env.base_url,
+           "allowed_hosts": env.allowed_hosts, "path": body.path, "principals": env.model["principals"]}
+    Redis.from_url(settings().redis_url, socket_timeout=2).xadd("tm:jobs", {"type": "check", "job": json.dumps(job)})
+    audit(s, me, "environment.check", env.id)
+    s.commit()
+    return {"job_id": job_id}
+
+
+@router.get("/environments/{env_id}/check/{job_id}")
+def get_check(env_id: uuid.UUID, job_id: uuid.UUID, s: Db, me: Me) -> dict:
+    get_environment(s, me, env_id)
+    raw = Redis.from_url(settings().redis_url, socket_timeout=2).get(f"tm:result:{env_id}:{job_id}")
+    return {"state": "done", "result": json.loads(raw)} if raw else {"state": "pending"}
