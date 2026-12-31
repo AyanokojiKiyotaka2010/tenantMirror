@@ -83,3 +83,15 @@ def test_delete_requires_archive():
     assert client.delete(url, headers=auth).status_code == 409
     assert client.patch(url, json={"archived": True}, headers=auth).status_code == 200
     assert client.delete(url, headers=auth).status_code == 204
+
+
+def test_logout_ends_session():
+    auth = sign_up()
+    assert client.post("/api/v1/logout", headers=auth).status_code == 204
+    assert client.get("/api/v1/projects", headers=auth).status_code == 401
+
+
+def test_login_is_rate_limited():
+    body = {"email": f"{uuid.uuid4()}@example.test", "password": "wrong-password"}
+    codes = [client.post("/api/v1/login", json=body).status_code for _ in range(11)]
+    assert codes == [401] * 10 + [429]

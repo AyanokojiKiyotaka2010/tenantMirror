@@ -4,3 +4,9 @@ main { max-width: 36rem; padding: 3rem 1.5rem; }
 h1 { color: #6fd3e0; }
 table { width: 100%; border-collapse: collapse; }
 td, th { text-align: left; padding: .5rem 0; border-bottom: 1px solid #3a3e48; }
+a { color: #b4a5ff; }
+label { display: block; margin: .5rem 0; }
+input:not([type=checkbox], [type=hidden]), select, textarea { display: block; box-sizing: border-box; width: 100%; padding: .4rem; font: inherit; }
+button { margin: .25rem .5rem .25rem 0; padding: .4rem .8rem; font: inherit; }
+[role=alert] { color: #ffb4a9; }
+pre { white-space: pre-wrap; }

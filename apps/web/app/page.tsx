@@ -14,6 +14,7 @@ export default async function Page() {
   return (
     <main>
       <h1>Tenant Mirror</h1>
+      <p><a href="/projects">Open projects</a></p>
       <h2>System status</h2>
       {checks ? (
         <table><tbody>
