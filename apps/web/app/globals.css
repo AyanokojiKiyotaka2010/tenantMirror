@@ -1,0 +1,6 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #1b1d22; color: #e8eaf0; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 36rem; padding: 3rem 1.5rem; }
+h1 { color: #6fd3e0; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: .5rem 0; border-bottom: 1px solid #3a3e48; }
