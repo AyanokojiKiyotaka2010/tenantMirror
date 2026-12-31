@@ -9,11 +9,13 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from redis import Redis
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from tm_api import db, model
+from tm_api.config import settings
 
 router = APIRouter(prefix="/api/v1")
 Db = Annotated[Session, Depends(db.session)]
@@ -93,6 +95,22 @@ def env_view(e: db.Environment) -> dict:
     return {"id": e.id, "name": e.name, "kind": e.kind, "base_url": e.base_url, "allowed_hosts": e.allowed_hosts}
 
 
+def limit_login(email: str) -> None:
+    """At most 10 attempts per email in 5 minutes."""
+    pipe = Redis.from_url(settings().redis_url, socket_timeout=2).pipeline()
+    key = "tm:login:" + sha(email)
+    pipe.set(key, 0, ex=300, nx=True)
+    pipe.incr(key)
+    if pipe.execute()[1] > 10:
+        raise HTTPException(429, "too many attempts, wait 5 minutes")
+
+
+@router.post("/logout", status_code=204)
+def logout(s: Db, me: Me, authorization: str = Header("")) -> None:
+    s.execute(delete(db.LoginSession).where(db.LoginSession.token_hash == sha(authorization.removeprefix("Bearer "))))
+    s.commit()
+
+
 @router.post("/register", status_code=201)
 def register(body: Credentials, s: Db) -> dict:
     user = db.User(id=uuid.uuid4(), email=body.email.lower(),
@@ -111,11 +129,13 @@ def register(body: Credentials, s: Db) -> dict:
 
 @router.post("/login")
 def login(body: Credentials, s: Db) -> dict:
+    limit_login(body.email.lower())
     user = s.scalar(select(db.User).where(db.User.email == body.email.lower()))
     stored = user.password_hash if user else "00" * 16 + ":"
     given = hash_password(body.password, bytes.fromhex(stored.split(":")[0]))
     if not user or not hmac.compare_digest(stored, given):
         raise HTTPException(401, "wrong email or password")
+    s.execute(delete(db.LoginSession).where(db.LoginSession.expires_at < datetime.now(UTC)))
     token = secrets.token_urlsafe(32)
     s.add(db.LoginSession(token_hash=sha(token), user_id=user.id, expires_at=datetime.now(UTC) + timedelta(hours=12)))
     s.commit()

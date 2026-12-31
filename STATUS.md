@@ -1,18 +1,17 @@
 # Project status
 
-**Current phase:** 2a, projects and tenancy model API (awaiting CI)
+**Current phase:** 2b, web screens (awaiting CI)
 
 ## Completed
-- Phases 0 and 1
-- 2a: register and login, workspace isolation, project and environment API, tenancy model with YAML validation, audit events
+- Phases 0, 1 and 2a
+- 2b: sign in and out, login rate limit, project and environment screens, model editor
 
-## Not done yet (2b)
-- Web screens for login, projects and the model
-- Login rate limiting, logout, expired session cleanup
+## Not done yet
 - Environment edit and delete, configuration duplication, more than one workspace per user
+- Automated browser tests (Playwright, Phase 9)
 
 ## Known limitations
-- Open registration; keep ports bound to 127.0.0.1
+- Open registration over plain HTTP; keep ports bound to 127.0.0.1
 - Redis has no ACL; image tags are not pinned by digest
 
 ## Run
