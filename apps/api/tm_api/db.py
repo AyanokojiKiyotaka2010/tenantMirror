@@ -65,6 +65,7 @@ class Environment(Base):
     allowed_hosts: Mapped[list] = mapped_column(JSON)
     model: Mapped[dict | None] = mapped_column(JSON)
     model_version: Mapped[int] = mapped_column(default=0)
+    operations: Mapped[list | None] = mapped_column(JSON)
 
 
 class AuditEvent(Base):

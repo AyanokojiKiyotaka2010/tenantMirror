@@ -1,19 +1,20 @@
 # Project status
 
-**Current phase:** 3a, request guard, authentication and demo target (awaiting CI)
+**Current phase:** 3b, OpenAPI import and operation catalog (awaiting CI)
 
 ## Completed
-- Phases 0, 1 and 2
-- 3a: guarded HTTP client, host-bound secret references, bearer and login-flow sign-in, connectivity check API, demo target
+- Phases 0, 1, 2 and 3a
+- 3b: OpenAPI 3 import, operation catalog, manual mapping, request templates (API), connectivity check screen
 
 ## Not done yet
-- 3b: OpenAPI import, operation catalog, manual mapping, request templates, check screen in the web app
+- Importing from a URL (file upload only), Swagger 2
+- Request template editor in the web app; response schemas are not extracted
 - Token refresh, OAuth client credentials
 - Environment edit and delete, configuration duplication
 
 ## Known limitations
-- Check results pass through Redis (10 minute expiry), not the ingest API planned in the architecture
-- Redis has no ACL, so anything with Redis access could queue jobs
+- A path with an external reference is listed as a GET placeholder with a warning
+- Check results pass through Redis, not the planned ingest API; Redis has no ACL
 - Open registration over plain HTTP; keep ports bound to 127.0.0.1
 
 ## Run

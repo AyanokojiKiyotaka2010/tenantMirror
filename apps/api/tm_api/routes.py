@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from tm_api import db, model
+from tm_api import catalog, db, model
 from tm_api.config import settings
 
 router = APIRouter(prefix="/api/v1")
@@ -243,3 +243,38 @@ def get_check(env_id: uuid.UUID, job_id: uuid.UUID, s: Db, me: Me) -> dict:
     get_environment(s, me, env_id)
     raw = Redis.from_url(settings().redis_url, socket_timeout=2).get(f"tm:result:{env_id}:{job_id}")
     return {"state": "done", "result": json.loads(raw)} if raw else {"state": "pending"}
+
+
+@router.post("/environments/{env_id}/openapi")
+def import_openapi(env_id: uuid.UUID, text: Annotated[str, Body(media_type="application/yaml", max_length=500_000)],
+                   s: Db, me: Me) -> dict:
+    env = get_environment(s, me, env_id)
+    try:
+        parsed = catalog.parse(text)
+        env.operations, changes = catalog.merge(env.operations or [], parsed)
+    except (ValueError, TypeError, AttributeError) as exc:
+        message = str(exc) if type(exc) is ValueError else "the document structure is invalid"
+        raise HTTPException(422, message) from None
+    audit(s, me, "operations.import", env.id)
+    s.commit()
+    return changes
+
+
+@router.get("/environments/{env_id}/operations")
+def list_operations(env_id: uuid.UUID, s: Db, me: Me) -> list[dict]:
+    return get_environment(s, me, env_id).operations or []
+
+
+@router.put("/environments/{env_id}/operations")
+def save_operation(env_id: uuid.UUID, op: catalog.Operation, s: Db, me: Me) -> dict:
+    env = get_environment(s, me, env_id)
+    known = {t["id"] for t in (env.model or {}).get("resource_types", [])}
+    if set(op.resource_ids.values()) - known:
+        raise HTTPException(422, "resource type is not in the tenancy model")
+    ops = {f"{o['method']} {o['path']}": o for o in env.operations or []}
+    op.manual = ops[op.key]["manual"] if op.key in ops else True
+    ops[op.key] = op.model_dump()
+    env.operations = list(ops.values())
+    audit(s, me, "operations.save", env.id)
+    s.commit()
+    return ops[op.key]
