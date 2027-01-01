@@ -3,7 +3,15 @@ from collections.abc import Iterator
 from datetime import datetime
 from functools import lru_cache
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, create_engine, func
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    String,
+    create_engine,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from tm_api.config import settings
@@ -66,6 +74,19 @@ class Environment(Base):
     model: Mapped[dict | None] = mapped_column(JSON)
     model_version: Mapped[int] = mapped_column(default=0)
     operations: Mapped[list | None] = mapped_column(JSON)
+
+
+class Run(Base):
+    __tablename__ = "runs"
+    id: Mapped[uuid.UUID] = pk()
+    environment_id: Mapped[uuid.UUID] = fk("environments.id")
+    seed: Mapped[int] = mapped_column(BigInteger)
+    per_type: Mapped[int]
+    state: Mapped[str] = mapped_column(String(30))
+    model: Mapped[dict] = mapped_column(JSON)
+    ledger: Mapped[list] = mapped_column(JSON)
+    token_hash: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class AuditEvent(Base):

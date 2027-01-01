@@ -174,6 +174,10 @@ def delete_project(project_id: uuid.UUID, s: Db, me: Me) -> None:
     project = get_project(s, me, project_id)
     if not project.archived:
         raise HTTPException(409, "archive the project before deleting it")
+    open_runs = s.scalar(select(db.Run.id).join(db.Environment).where(
+        db.Environment.project_id == project.id, db.Run.state != "cleaned"))
+    if open_runs:
+        raise HTTPException(409, "clean up this project's test runs first")
     audit(s, me, "project.delete", project.id)
     s.delete(project)
     s.commit()

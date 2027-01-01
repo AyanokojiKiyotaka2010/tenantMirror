@@ -34,7 +34,16 @@ class Principal(Named):
     credential_ref: str = Field(pattern=r"^[A-Z][A-Z0-9_]{0,99}$")
 
 
+class Seed(Strict):
+    create_path: str = Field(pattern=r"^/")
+    body: dict
+    id_field: str = "id"
+    read_path: str = Field(pattern=r"^/.*\{id\}")
+    delete_path: str = Field(pattern=r"^/.*\{id\}")
+
+
 class ResourceType(Named):
+    seed: Seed | None = None
     parent: str | None = None
     owner_field: str
 

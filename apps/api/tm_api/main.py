@@ -6,13 +6,14 @@ from fastapi.responses import JSONResponse
 from redis import Redis
 from sqlalchemy import create_engine, text
 
-from tm_api import logs, routes
+from tm_api import logs, routes, runs
 from tm_api.config import settings
 
 logs.setup()
 log = logging.getLogger("tm.api")
 app = FastAPI(title="Tenant Mirror API", version="0.1.0")
 app.include_router(routes.router)
+app.include_router(runs.router)
 
 
 def check_database() -> None:

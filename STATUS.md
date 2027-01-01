@@ -1,20 +1,20 @@
 # Project status
 
-**Current phase:** 3b, OpenAPI import and operation catalog (awaiting CI)
+**Current phase:** 4, synthetic data and cleanup (awaiting CI)
 
 ## Completed
-- Phases 0, 1, 2 and 3a
-- 3b: OpenAPI 3 import, operation catalog, manual mapping, request templates (API), connectivity check screen
+- Phases 0 to 3
+- 4: seeded markers, seeding through the target API, ownership check, run ledger, verified cleanup
 
 ## Not done yet
-- Importing from a URL (file upload only), Swagger 2
-- Request template editor in the web app; response schemas are not extracted
-- Token refresh, OAuth client credentials
-- Environment edit and delete, configuration duplication
+- Generating tenants and principals (they are configured by hand), seeding scripts and fixtures
+- Web screens for runs; API only for now
+- A record whose create response was lost is flagged, not deleted; check the target by its marker
+- Earlier gaps: URL and Swagger 2 import, template editor, token refresh, OAuth, environment edit and delete
 
 ## Known limitations
-- A path with an external reference is listed as a GET placeholder with a warning
-- Check results pass through Redis, not the planned ingest API; Redis has no ACL
+- The run ledger is durable; a queued job is not (Redis has no persistence or ACL)
+- Nested records pair parent and child by index
 - Open registration over plain HTTP; keep ports bound to 127.0.0.1
 
 ## Run

@@ -9,7 +9,7 @@ import time
 from redis import Redis
 from redis.exceptions import RedisError, ResponseError
 
-from tm_worker import check
+from tm_worker import check, seed
 
 STREAM, GROUP, HEARTBEAT = "tm:jobs", "workers", "tm:worker:heartbeat"
 log = logging.getLogger("tm.worker")
@@ -34,6 +34,12 @@ def step(r: Redis, consumer: str, block_ms: int = 2000) -> int:
                     r.set(job["result_key"], json.dumps(check.run(job)), ex=600)
                 except Exception as exc:  # noqa: BLE001 (one bad job must not stop the worker)
                     log.error("check failed: %s", type(exc).__name__)
+            elif fields.get("type") == "data":
+                r.set(HEARTBEAT, consumer, ex=300)
+                try:
+                    seed.run(json.loads(fields["job"]), os.environ["TM_INGEST_URL"])
+                except Exception as exc:  # noqa: BLE001 (cleanup can be requested again)
+                    log.error("data job failed: %s", type(exc).__name__)
             elif fields.get("type") != "ping":
                 log.warning("unsupported job discarded: %s", message_id)
             r.xack(STREAM, GROUP, message_id)
